@@ -2567,6 +2567,90 @@ function CompletionRingBadge({
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
+// Home-screen notice: Dec 3 group call canceled for the in-person Men's Circle (shown through Dec 3)
+const FLYER_URL = "https://raw.githubusercontent.com/HunterSunlightJourney/sunlight-app/main/mens-circle-flyer.jpg";
+function CallCanceledNotice() {
+  const [open, setOpen] = useState(false);
+  if (new Date() >= new Date(2026, 11, 4)) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 14,
+      borderRadius: 16,
+      background: "rgba(200,84,26,0.08)",
+      border: "1px solid rgba(200,84,26,0.25)",
+      padding: "13px 14px",
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      fontWeight: 700,
+      color: "#ede4d0",
+      marginBottom: 4
+    }
+  }, "Dec 3 group call canceled"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#9a9088",
+      lineHeight: 1.45
+    }
+  }, "The Thursday, December 3rd weekly group call is canceled due to our in-person event in Utah. Tap the flyer for details.")), /*#__PURE__*/React.createElement("img", {
+    src: FLYER_URL,
+    alt: "Men's Circle flyer",
+    onClick: () => setOpen(true),
+    style: {
+      width: 64,
+      height: 85,
+      objectFit: "cover",
+      borderRadius: 8,
+      flexShrink: 0,
+      cursor: "pointer",
+      boxShadow: "0 2px 10px rgba(0,0,0,0.4)"
+    }
+  }), open && /*#__PURE__*/React.createElement("div", {
+    onClick: () => setOpen(false),
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 10000,
+      background: "rgba(0,0,0,0.88)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 16,
+      animation: "fadeIn 0.2s"
+    }
+  }, /*#__PURE__*/React.createElement("img", {
+    src: FLYER_URL,
+    alt: "Men's Circle flyer",
+    style: {
+      maxWidth: "100%",
+      maxHeight: "100%",
+      borderRadius: 10
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setOpen(false),
+    style: {
+      position: "absolute",
+      top: "max(16px, env(safe-area-inset-top))",
+      right: 16,
+      width: 38,
+      height: 38,
+      borderRadius: "50%",
+      border: "none",
+      background: "rgba(255,255,255,0.15)",
+      color: "#fff",
+      fontSize: 22,
+      lineHeight: 1
+    }
+  }, "\u00D7")));
+}
 function CoachingHomework({
   userId
 }) {
@@ -7129,7 +7213,7 @@ function Dashboard({
         marginBottom: 8,
         paddingLeft: 2
       }
-    }, "NEXT EVENT"), /*#__PURE__*/React.createElement("div", {
+    }, "NEXT EVENT"), /*#__PURE__*/React.createElement(CallCanceledNotice, null), /*#__PURE__*/React.createElement("div", {
       style: {
         borderRadius: 16,
         background: "#1a1612",
@@ -7246,9 +7330,7 @@ function Dashboard({
       color: "#4a4038",
       fontWeight: 700
     }
-  }, "→")), /*#__PURE__*/React.createElement(CoachingHomework, {
-    userId: me.id
-  }), /*#__PURE__*/React.createElement("div", {
+  }, "→")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -11481,7 +11563,7 @@ const RECURRING = [{
   minute: 0,
   color: "#c8541a",
   desc: "Every Thursday at 7 PM MST.",
-  skipDates: ["2026-08-27"],
+  skipDates: ["2026-08-27", "2026-12-03"],
   joinUrl: "https://meet.google.com/nbo-vfza-jws"
 }];
 
@@ -11513,7 +11595,7 @@ function getUpcomingEvents(limit = 10) {
   RECURRING.forEach(r => {
     let d = nextOccurrence(r);
     for (let i = 0; i < 3; i++) {
-      const ds = d.toISOString().split('T')[0];
+      const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       if (!r.skipDates || !r.skipDates.includes(ds)) {
         events.push({
           ...r,
