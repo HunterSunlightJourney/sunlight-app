@@ -2891,6 +2891,211 @@ function CoachingHomework({
     }
   }, "+"), " Add task") : null);
 }
+// Home: Road to 100 tracker — one box crossed off per urge overcome
+function RoadTo100({
+  count,
+  onLog
+}) {
+  const done = Math.max(0, Math.min(100, Number(count) || 0));
+  const left = 100 - done;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "linear-gradient(160deg, #221d17 0%, #17140f 100%)",
+      borderRadius: 20,
+      border: "1px solid rgba(255,210,140,0.1)",
+      padding: "18px 16px 16px",
+      boxShadow: "0 6px 24px rgba(0,0,0,0.3)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "space-between",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 800,
+      color: "#c8913c",
+      letterSpacing: "0.12em",
+      marginBottom: 4
+    }
+  }, "ROAD TO 100"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#8a8078"
+    }
+  }, done >= 100 ? "You made it. 100 urges overcome. \u{1F3C6}" : "Every urge you overcome crosses off a box.")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "right",
+      whiteSpace: "nowrap",
+      flexShrink: 0,
+      marginLeft: 12
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 34,
+      fontWeight: 900,
+      color: "#ede4d0",
+      letterSpacing: "-0.04em",
+      lineHeight: 1
+    }
+  }, done), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700,
+      color: "#5a5248"
+    }
+  }, " / 100"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 6,
+      borderRadius: 99,
+      background: "rgba(255,210,140,0.08)",
+      overflow: "hidden",
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: done + "%",
+      height: "100%",
+      borderRadius: 99,
+      background: "linear-gradient(90deg, #c8541a, #f5c842)",
+      transition: "width 0.6s ease"
+    }
+  })), /*#__PURE__*/React.createElement("svg", {
+    width: 0,
+    height: 0,
+    style: {
+      position: "absolute"
+    },
+    "aria-hidden": true
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("filter", {
+    id: "slChalk",
+    x: "-20%",
+    y: "-20%",
+    width: "140%",
+    height: "140%"
+  }, /*#__PURE__*/React.createElement("feTurbulence", {
+    type: "fractalNoise",
+    baseFrequency: "0.9",
+    numOctaves: "2",
+    seed: "3",
+    result: "noise"
+  }), /*#__PURE__*/React.createElement("feDisplacementMap", {
+    in: "SourceGraphic",
+    in2: "noise",
+    scale: "2.2",
+    result: "rough"
+  }), /*#__PURE__*/React.createElement("feTurbulence", {
+    type: "fractalNoise",
+    baseFrequency: "1.8",
+    numOctaves: "1",
+    seed: "7",
+    result: "grain"
+  }), /*#__PURE__*/React.createElement("feColorMatrix", {
+    in: "grain",
+    type: "matrix",
+    values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75",
+    result: "speckle"
+  }), /*#__PURE__*/React.createElement("feComposite", {
+    in: "rough",
+    in2: "speckle",
+    operator: "in"
+  })))), /*#__PURE__*/React.createElement("style", null, "@keyframes slDraw{from{stroke-dashoffset:32}to{stroke-dashoffset:0}}"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(10, 1fr)",
+      gap: 10,
+      maxWidth: 290,
+      margin: "0 auto",
+      padding: "4px 2px"
+    }
+  }, Array.from({
+    length: 100
+  }, (_, k) => {
+    const n = k + 1;
+    const crossed = n <= done;
+    const isNext = n === done + 1;
+    const isLatest = n === done && done > 0;
+    // Deterministic wobble so every X looks hand-drawn and a little different
+    const r = m => (Math.sin(n * 12.9898 + m * 78.233) * 43758.5453 % 1 + 1) % 1;
+    const j = (m, amt) => (r(m) - 0.5) * 2 * amt;
+    const f = v => v.toFixed(1);
+    const stroke1 = `M${f(1.5 + j(1, 1.2))} ${f(2 + j(2, 1.2))} Q${f(12 + j(3, 1.8))} ${f(11.5 + j(4, 1.8))} ${f(22.5 + j(5, 1.2))} ${f(22 + j(6, 1.2))}`;
+    const stroke2 = `M${f(22 + j(7, 1.2))} ${f(1.5 + j(8, 1.2))} Q${f(12.5 + j(9, 1.8))} ${f(12 + j(10, 1.8))} ${f(2 + j(11, 1.2))} ${f(22.5 + j(12, 1.2))}`;
+    const draw = (d, delay) => /*#__PURE__*/React.createElement("path", {
+      d,
+      fill: "none",
+      stroke: "#f0402f",
+      strokeWidth: 2.3 + r(13) * 0.6,
+      strokeLinecap: "round",
+      opacity: 1,
+      style: isLatest ? {
+        strokeDasharray: 32,
+        strokeDashoffset: 32,
+        animation: `slDraw 0.35s ease-out ${delay}s forwards`
+      } : null
+    });
+    return /*#__PURE__*/React.createElement("div", {
+      key: n,
+      title: "#" + n,
+      style: {
+        aspectRatio: "1",
+        borderRadius: 4,
+        position: "relative",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: crossed ? "rgba(255,210,140,0.05)" : "transparent",
+        border: isNext ? "1.5px solid #c8913c" : crossed ? "1.5px solid rgba(255,210,140,0.28)" : n % 10 === 0 ? "1.5px solid rgba(255,210,140,0.22)" : "1.5px solid rgba(255,210,140,0.12)",
+        animation: isNext ? "amberGlow 2s infinite" : "none",
+        fontSize: 8,
+        fontWeight: 800,
+        color: "rgba(255,210,140,0.22)"
+      }
+    }, crossed ? /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 24 24",
+      style: {
+        position: "absolute",
+        left: "-22%",
+        top: "-22%",
+        width: "144%",
+        height: "144%",
+        overflow: "visible",
+        transform: `rotate(${f(j(14, 6))}deg)`,
+        pointerEvents: "none",
+        zIndex: 1
+      }
+    }, /*#__PURE__*/React.createElement("g", {
+      filter: "url(#slChalk)"
+    }, draw(stroke1, 0), draw(stroke2, 0.3))) : n % 10 === 0 ? n : "");
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 14,
+      textAlign: "center",
+      fontSize: 13,
+      fontWeight: 600,
+      color: done >= 100 ? "#f5c842" : "#9a9088"
+    }
+  }, done >= 100 ? "100 crossed off. Keep going." : done === 0 ? "Your first box is waiting. You've got this." : left + " to go. Keep stacking wins."), onLog && /*#__PURE__*/React.createElement("button", {
+    onClick: onLog,
+    style: {
+      display: "block",
+      width: "100%",
+      marginTop: 14,
+      padding: "14px",
+      borderRadius: 14,
+      border: "none",
+      background: "linear-gradient(135deg, #e0402e, #c8541a)",
+      color: "#fff",
+      fontSize: 16,
+      fontWeight: 800,
+      letterSpacing: "0.01em",
+      boxShadow: "0 4px 16px rgba(224,64,46,0.35)"
+    }
+  }, "Log an Urge"));
+}
 function Dashboard({
   me,
   logs,
@@ -7105,313 +7310,10 @@ function Dashboard({
       letterSpacing: "0.03em",
       whiteSpace: "nowrap"
     }
-  }, card.badge))))), /*#__PURE__*/React.createElement("div", {
-    className: "card",
-    style: {
-      padding: "13px 16px",
-      display: "flex",
-      alignItems: "center",
-      gap: 13
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      textAlign: "center",
-      minWidth: 42
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 30,
-      fontWeight: 900,
-      color: "#ede4d0",
-      lineHeight: 1,
-      letterSpacing: "-0.03em"
-    }
-  }, urges), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 9,
-      fontWeight: 800,
-      color: "#7a7068",
-      letterSpacing: "0.07em",
-      marginTop: 1
-    }
-  }, "OVERCOME")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, nm && /*#__PURE__*/React.createElement("div", {
-    style: {
-      height: 4,
-      borderRadius: 999,
-      background: "rgba(255,210,140,0.08)",
-      overflow: "hidden",
-      marginBottom: 5
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      height: "100%",
-      borderRadius: 999,
-      background: "#c8541a",
-      width: `${progressPct}%`,
-      transition: "width 1s ease"
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: "#7a7068",
-      fontWeight: 600
-    }
-  }, nm ? `${nm.away} to next badge` : "All milestones reached 🏆")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 7,
-      flexShrink: 0
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => onTabChange("urge"),
-    style: {
-      padding: "8px 13px",
-      borderRadius: 12,
-      background: "#c8541a",
-      color: "#fff",
-      border: "none",
-      fontSize: 13,
-      fontWeight: 700,
-      boxShadow: "0 3px 12px rgba(200,84,26,0.3)"
-    }
-  }, "🔥 Track"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setSubPage({
-      type: "journal"
-    }),
-    style: {
-      padding: "8px 12px",
-      borderRadius: 12,
-      background: "rgba(255,210,140,0.07)",
-      color: "#c0b8a8",
-      border: "1px solid rgba(255,210,140,0.1)",
-      fontSize: 13,
-      fontWeight: 600
-    }
-  }, "📓"))), (() => {
-    const ev = getUpcomingEvents(1)[0];
-    if (!ev) return null;
-    const countdown = formatCountdown(ev._date);
-    const dateStr = ev._date.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric"
-    });
-    const timeStr = ev._date.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit"
-    });
-    return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        fontWeight: 700,
-        color: "#7a7068",
-        letterSpacing: "0.08em",
-        marginBottom: 8,
-        paddingLeft: 2
-      }
-    }, "NEXT EVENT"), /*#__PURE__*/React.createElement(CallCanceledNotice, null), /*#__PURE__*/React.createElement("div", {
-      style: {
-        borderRadius: 16,
-        background: "#1a1612",
-        border: "1px solid rgba(255,210,140,0.08)",
-        overflow: "hidden"
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        padding: "13px 16px",
-        display: "flex",
-        alignItems: "center",
-        gap: 12
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 22
-      }
-    }, ev.icon), /*#__PURE__*/React.createElement("div", {
-      style: {
-        flex: 1
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 13,
-        fontWeight: 700,
-        color: "#ede4d0"
-      }
-    }, ev.title), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: "#7a7068",
-        marginTop: 2
-      }
-    }, dateStr, " · ", timeStr)), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        fontWeight: 700,
-        color: "#c8913c",
-        flexShrink: 0
-      }
-    }, countdown)), ev.joinUrl && /*#__PURE__*/React.createElement("div", {
-      style: {
-        borderTop: "1px solid rgba(255,210,140,0.06)",
-        padding: "8px 12px"
-      }
-    }, /*#__PURE__*/React.createElement("a", {
-      href: ev.joinUrl,
-      target: "_blank",
-      rel: "noopener noreferrer",
-      style: {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        padding: "9px",
-        borderRadius: 11,
-        background: "rgba(200,84,26,0.12)",
-        border: "1px solid rgba(200,84,26,0.25)",
-        color: "#c8541a",
-        fontWeight: 700,
-        fontSize: 13,
-        textDecoration: "none"
-      }
-    }, "📞 Join here →"))));
-  })(), partner && /*#__PURE__*/React.createElement("div", {
-    className: "card",
-    style: {
-      padding: "13px 16px",
-      display: "flex",
-      alignItems: "center",
-      gap: 13
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      position: "relative"
-    }
-  }, /*#__PURE__*/React.createElement(Avatar, {
-    user: partner,
-    size: 46,
-    ring: true
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      position: "absolute",
-      bottom: 1,
-      right: 1,
-      width: 12,
-      height: 12,
-      borderRadius: "50%",
-      background: "#c8913c",
-      border: "2.5px solid #1e1b17"
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 10,
-      fontWeight: 800,
-      color: "#7a7068",
-      letterSpacing: "0.07em",
-      marginBottom: 2
-    }
-  }, "ACCOUNTABILITY PARTNER"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      fontSize: 15,
-      color: "#ede4d0",
-      letterSpacing: "-0.01em"
-    }
-  }, partner.name)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: "#4a4038",
-      fontWeight: 700
-    }
-  }, "→")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 14,
-      background: "#1a1814",
-      borderRadius: 18,
-      padding: "16px 20px",
-      border: "1px solid rgba(200,145,60,0.18)",
-      boxShadow: "0 4px 16px rgba(0,0,0,0.18)"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 28,
-      lineHeight: 1
-    }
-  }, "\u{1F3D5}\uFE0F"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 10,
-      fontWeight: 800,
-      color: "rgba(255,210,140,0.4)",
-      letterSpacing: "0.1em",
-      marginBottom: 3
-    }
-  }, "COMING SOON"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 15,
-      fontWeight: 700,
-      color: "#ede4d0",
-      letterSpacing: "-0.01em"
-    }
-  }, "Retreat in March"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: "#7a7068",
-      marginTop: 2
-    }
-  }, "Dates to be determined"))), callLink && /*#__PURE__*/React.createElement("a", {
-    href: callLink,
-    target: "_blank",
-    rel: "noreferrer",
-    style: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      background: "#1e1b17",
-      borderRadius: 18,
-      padding: "16px 20px",
-      textDecoration: "none",
-      boxShadow: "0 4px 16px rgba(0,0,0,0.18)"
-    }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 10,
-      fontWeight: 800,
-      color: "rgba(255,255,255,0.35)",
-      letterSpacing: "0.1em",
-      marginBottom: 4
-    }
-  }, "READY TO GO DEEPER?"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 15,
-      fontWeight: 700,
-      color: "#fff",
-      letterSpacing: "-0.01em"
-    }
-  }, "Book a 1:1 with Coach Hunter"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: "rgba(255,255,255,0.4)",
-      marginTop: 2
-    }
-  }, "30 minutes. Free for members.")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 24,
-      marginLeft: 12
-    }
-  }, "📅"))));
+  }, card.badge))))),/*#__PURE__*/React.createElement(RoadTo100, {
+    count: urges,
+    onLog: () => onTabChange("urge")
+  })));
 }
 
 // ─── Messages (Slack-style) ───────────────────────────────────────────────────
