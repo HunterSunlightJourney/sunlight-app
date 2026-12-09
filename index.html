@@ -2893,7 +2893,8 @@ function CoachingHomework({
 }
 // Home: Road to 100 tracker — one box crossed off per urge overcome
 function RoadTo100({
-  count
+  count,
+  onLog
 }) {
   const done = Math.max(0, Math.min(100, Number(count) || 0));
   const left = 100 - done;
@@ -3077,7 +3078,23 @@ function RoadTo100({
       fontWeight: 600,
       color: done >= 100 ? "#f5c842" : "#9a9088"
     }
-  }, done >= 100 ? "100 crossed off. Keep going." : done === 0 ? "Your first box is waiting. You've got this." : left + " to go. Keep stacking wins."));
+  }, done >= 100 ? "100 crossed off. Keep going." : done === 0 ? "Your first box is waiting. You've got this." : left + " to go. Keep stacking wins."), onLog && /*#__PURE__*/React.createElement("button", {
+    onClick: onLog,
+    style: {
+      display: "block",
+      width: "100%",
+      marginTop: 14,
+      padding: "14px",
+      borderRadius: 14,
+      border: "none",
+      background: "linear-gradient(135deg, #e0402e, #c8541a)",
+      color: "#fff",
+      fontSize: 16,
+      fontWeight: 800,
+      letterSpacing: "0.01em",
+      boxShadow: "0 4px 16px rgba(224,64,46,0.35)"
+    }
+  }, "Log an Urge"));
 }
 function Dashboard({
   me,
@@ -7294,7 +7311,8 @@ function Dashboard({
       whiteSpace: "nowrap"
     }
   }, card.badge))))),/*#__PURE__*/React.createElement(RoadTo100, {
-    count: urges
+    count: urges,
+    onLog: () => onTabChange("urge")
   })));
 }
 
