@@ -2962,11 +2962,53 @@ function RoadTo100({
       background: "linear-gradient(90deg, #c8541a, #f5c842)",
       transition: "width 0.6s ease"
     }
-  })), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("svg", {
+    width: 0,
+    height: 0,
+    style: {
+      position: "absolute"
+    },
+    "aria-hidden": true
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("filter", {
+    id: "slChalk",
+    x: "-20%",
+    y: "-20%",
+    width: "140%",
+    height: "140%"
+  }, /*#__PURE__*/React.createElement("feTurbulence", {
+    type: "fractalNoise",
+    baseFrequency: "0.9",
+    numOctaves: "2",
+    seed: "3",
+    result: "noise"
+  }), /*#__PURE__*/React.createElement("feDisplacementMap", {
+    in: "SourceGraphic",
+    in2: "noise",
+    scale: "2.2",
+    result: "rough"
+  }), /*#__PURE__*/React.createElement("feTurbulence", {
+    type: "fractalNoise",
+    baseFrequency: "1.8",
+    numOctaves: "1",
+    seed: "7",
+    result: "grain"
+  }), /*#__PURE__*/React.createElement("feColorMatrix", {
+    in: "grain",
+    type: "matrix",
+    values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75",
+    result: "speckle"
+  }), /*#__PURE__*/React.createElement("feComposite", {
+    in: "rough",
+    in2: "speckle",
+    operator: "in"
+  })))), /*#__PURE__*/React.createElement("style", null, "@keyframes slDraw{from{stroke-dashoffset:32}to{stroke-dashoffset:0}}"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "repeat(10, 1fr)",
-      gap: 5
+      gap: 10,
+      maxWidth: 290,
+      margin: "0 auto",
+      padding: "4px 2px"
     }
   }, Array.from({
     length: 100
@@ -2975,25 +3017,58 @@ function RoadTo100({
     const crossed = n <= done;
     const isNext = n === done + 1;
     const isLatest = n === done && done > 0;
+    // Deterministic wobble so every X looks hand-drawn and a little different
+    const r = m => (Math.sin(n * 12.9898 + m * 78.233) * 43758.5453 % 1 + 1) % 1;
+    const j = (m, amt) => (r(m) - 0.5) * 2 * amt;
+    const f = v => v.toFixed(1);
+    const stroke1 = `M${f(1.5 + j(1, 1.2))} ${f(2 + j(2, 1.2))} Q${f(12 + j(3, 1.8))} ${f(11.5 + j(4, 1.8))} ${f(22.5 + j(5, 1.2))} ${f(22 + j(6, 1.2))}`;
+    const stroke2 = `M${f(22 + j(7, 1.2))} ${f(1.5 + j(8, 1.2))} Q${f(12.5 + j(9, 1.8))} ${f(12 + j(10, 1.8))} ${f(2 + j(11, 1.2))} ${f(22.5 + j(12, 1.2))}`;
+    const draw = (d, delay) => /*#__PURE__*/React.createElement("path", {
+      d,
+      fill: "none",
+      stroke: "#f1e6cf",
+      strokeWidth: 2.3 + r(13) * 0.6,
+      strokeLinecap: "round",
+      opacity: 0.93,
+      style: isLatest ? {
+        strokeDasharray: 32,
+        strokeDashoffset: 32,
+        animation: `slDraw 0.35s ease-out ${delay}s forwards`
+      } : null
+    });
     return /*#__PURE__*/React.createElement("div", {
       key: n,
       title: "#" + n,
       style: {
         aspectRatio: "1",
-        borderRadius: 6,
+        borderRadius: 4,
         position: "relative",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: crossed ? "linear-gradient(145deg, #f5c842, #c8541a)" : "rgba(255,210,140,0.04)",
-        border: crossed ? "none" : isNext ? "1.5px solid #c8913c" : n % 10 === 0 ? "1px solid rgba(255,210,140,0.2)" : "1px solid rgba(255,210,140,0.09)",
-        boxShadow: crossed ? "0 1px 6px rgba(200,84,26,0.35)" : "none",
-        animation: isLatest ? "springPop 0.5s ease" : isNext ? "amberGlow 2s infinite" : "none",
-        fontSize: 10,
+        background: crossed ? "rgba(255,210,140,0.05)" : "transparent",
+        border: isNext ? "1.5px solid #c8913c" : crossed ? "1.5px solid rgba(255,210,140,0.28)" : n % 10 === 0 ? "1.5px solid rgba(255,210,140,0.22)" : "1.5px solid rgba(255,210,140,0.12)",
+        animation: isNext ? "amberGlow 2s infinite" : "none",
+        fontSize: 8,
         fontWeight: 800,
-        color: crossed ? "#1a1410" : "rgba(255,210,140,0.18)"
+        color: "rgba(255,210,140,0.22)"
       }
-    }, crossed ? "\u2715" : n % 10 === 0 ? n : "");
+    }, crossed ? /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 24 24",
+      style: {
+        position: "absolute",
+        left: "-22%",
+        top: "-22%",
+        width: "144%",
+        height: "144%",
+        overflow: "visible",
+        transform: `rotate(${f(j(14, 6))}deg)`,
+        pointerEvents: "none",
+        zIndex: 1
+      }
+    }, /*#__PURE__*/React.createElement("g", {
+      filter: "url(#slChalk)"
+    }, draw(stroke1, 0), draw(stroke2, 0.3))) : n % 10 === 0 ? n : "");
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 14,
