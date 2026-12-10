@@ -9973,10 +9973,13 @@ function RedButton({
   urges,
   onOvercome,
   onLogSaved,
+  onLogUpdate,
   startState,
   onStartConsumed
 }) {
   const [state, setState] = useState(startState || "idle");
+  // Id (or pending save) of the urge log saved automatically when an urge is overcome
+  const savedLogRef = useRef(null);
   useEffect(() => {
     if (startState && startState !== "idle" && onStartConsumed) onStartConsumed();
     if (startState === "gave-in-journal" || startState === "reflect") setLogTime(new Date().toLocaleTimeString([], {
@@ -10010,7 +10013,31 @@ function RedButton({
     return () => clearTimeout(t);
   }, [commitment, state]);
   const saveLog = outcome => {
-    onLogSaved({
+    if (outcome === "overcome" && savedLogRef.current && onLogUpdate) {
+      const pending = savedLogRef.current;
+      const extra = {
+        wh,
+        nx
+      };
+      Promise.resolve(pending).then(id => id ? onLogUpdate(id, extra) : onLogSaved({
+        id: Date.now(),
+        ts: Date.now(),
+        logTime,
+        location,
+        triggerType,
+        platform: triggerType === "saw" ? platform : null,
+        emotion: selEmo,
+        wh,
+        nx,
+        outcome
+      }));
+      savedLogRef.current = null;
+      setEmo("");
+      setWh("");
+      setNx("");
+      return;
+    }
+    return onLogSaved({
       id: Date.now(),
       ts: Date.now(),
       logTime,
@@ -10026,7 +10053,19 @@ function RedButton({
     setWh("");
     setNx("");
   };
+  // Save the urge log as soon as an urge is overcome, so it isn't lost if the
+  // member taps "Done for now" instead of writing a reflection.
+  useEffect(() => {
+    if (state === "celebrate" && !savedLogRef.current) {
+      const pending = Promise.resolve(saveLog("overcome")).then(id => {
+        if (savedLogRef.current === pending) savedLogRef.current = id || null;
+        return id;
+      });
+      savedLogRef.current = pending;
+    }
+  }, [state]);
   const reset = () => {
+    savedLogRef.current = null;
     setState("idle");
     setWh("");
     setNx("");
@@ -12573,6 +12612,11 @@ function MainApp({
   const [urgeMode, setUrgeMode] = useState("track"); // "track" | "flow"
   const [urgeStart, setUrgeStart] = useState("idle");
   const [urges, setUrges] = useState(initMe.urges);
+  // The app first opens with the profile saved on this device, then the fresh one
+  // arrives from the database: keep the overcome count in step with it.
+  useEffect(() => {
+    if (typeof initMe.urges === "number") setUrges(initMe.urges);
+  }, [initMe.urges]);
   const [groupMsgs, setGroupMsgs] = useState([]);
   const [channels, setChannels] = useState([]);
   const [dmMsgs, setDmMsgs] = useState({});
@@ -12755,12 +12799,24 @@ function MainApp({
     setTab("messages");
   };
   const handleOvercome = async () => {
-    const n = urges + 1;
+    // Count up from the number saved in the database, so a stale count on this
+    // device can never overwrite a higher one.
+    let saved = urges;
+    try {
+      const {
+        data: cur
+      } = await sb.from("profiles").select("urges_count").eq("id", initMe.id).single();
+      if (cur && typeof cur.urges_count === "number") saved = Math.max(saved, cur.urges_count);
+    } catch (e) {}
+    const n = saved + 1;
     setUrges(n);
     // Persist urge count
-    await sb.from("profiles").update({
+    const {
+      error: countErr
+    } = await sb.from("profiles").update({
       urges_count: n
     }).eq("id", initMe.id);
+    if (countErr) alert("Your overcome count didn't save: " + countErr.message);
     if (MILESTONES.includes(n)) {
       const msgs = {
         1: "took their first step 🌱",
@@ -12817,9 +12873,26 @@ function MainApp({
     }).select().single();
     if (error) {
       alert("Urge log failed to save: " + error.message);
-      return;
+      return null;
     }
     if (data) setLogs(p => [...p, rowToLog(data)]);
+    return data ? data.id : null;
+  };
+
+  // Add a reflection to an urge log that was already saved
+  const handleLogUpdate = async (id, log) => {
+    const {
+      data,
+      error
+    } = await sb.from("urge_logs").update({
+      what_happened: log.wh,
+      next_time: log.nx
+    }).eq("id", id).select().single();
+    if (error) {
+      alert("Reflection failed to save: " + error.message);
+      return;
+    }
+    if (data) setLogs(p => p.map(l => l.id === id ? rowToLog(data) : l));
   };
 
   // Save level check to Supabase
@@ -13037,6 +13110,7 @@ function MainApp({
     urges: urges,
     onOvercome: handleOvercome,
     onLogSaved: handleLogSaved,
+    onLogUpdate: handleLogUpdate,
     startState: urgeStart,
     onStartConsumed: () => setUrgeStart("idle")
   }))), /*#__PURE__*/React.createElement("div", {
