@@ -12648,7 +12648,7 @@ function MainApp({
     }).then(({
       data
     }) => {
-      if (data) setLogs(data.map(rowToLog));
+      if (data) setLogs(p => [...data.map(rowToLog), ...p.filter(l => String(l.id).startsWith("q_"))]);
     });
 
     // Level checks
@@ -12855,44 +12855,118 @@ function MainApp({
     showToast(item.badgeIcon, "Badge unlocked!", `${item.badgeLabel} — it shows next to your name.`);
   };
 
-  // Save urge log to Supabase
+  // Save urge log to Supabase — offline-first.
+  // Every log goes into a queue on the phone first (localStorage), then is
+  // sent to Supabase. Anything that fails (no signal, expired login, Supabase
+  // down) stays queued and is retried when the app reopens, comes back
+  // online, or every 30 seconds — so a log can never be silently lost.
+  const URGE_Q_KEY = "sl_urge_q_" + initMe.id;
+  const urgeQ = () => {
+    try { return JSON.parse(localStorage.getItem(URGE_Q_KEY) || "[]"); } catch (e) { return []; }
+  };
+  const urgeQSet = q => {
+    try { localStorage.setItem(URGE_Q_KEY, JSON.stringify(q)); } catch (e) {}
+  };
+  const urgeIdMap = useRef({}); // queued id ("q_…") → real database id once synced
+  const urgeFlushing = useRef(null);
+  const urgeErrText = e => {
+    const m = e && (e.msg || e.message) || "unknown error";
+    if (/fetch|network|timeout|load failed/i.test(m)) return "No connection to the server right now.";
+    if (e && e.code === "42501" || /row-level security|permission denied/i.test(m)) return "Supabase blocked it (row-level security on urge_logs). It's saved on your phone and will upload once that's fixed.";
+    if (/JWT|token|not authenticated|session/i.test(m)) return "Your login expired. It's saved on your phone and will upload after you sign in again.";
+    return m;
+  };
+  // Run a Supabase call, but give up after 15s so a hung connection can't freeze saving
+  const withTimeout = p => Promise.race([p, new Promise(r => setTimeout(() => r({ error: { message: "Network timeout" } }), 15000))]);
+  const urgeRow = log => ({
+    user_id: initMe.id,
+    outcome: log.outcome,
+    emotion: log.emotion,
+    location: log.location,
+    platform: log.platform,
+    trigger_type: log.triggerType,
+    what_happened: log.wh,
+    next_time: log.nx,
+    log_time: log.logTime
+  });
+  const flushUrgeQueue = () => {
+    if (urgeFlushing.current) return urgeFlushing.current;
+    const run = (async () => {
+      let q = urgeQ();
+      if (!q.length) return;
+      try { await sb.auth.getSession(); } catch (e) {} // refreshes an expired login token
+      for (const item of q) {
+        let res;
+        if (item.kind === "update") {
+          const realId = urgeIdMap.current[item.id] || item.id;
+          if (String(realId).startsWith("q_")) continue; // its insert hasn't synced yet
+          res = await withTimeout(sb.from("urge_logs").update(item.patch).eq("id", realId).select().single());
+          if (!res.error && res.data) setLogs(p => p.map(l => l.id === realId || l.id === item.id ? rowToLog(res.data) : l));
+        } else {
+          res = await withTimeout(sb.from("urge_logs").insert(item.row).select().single());
+          if (!res.error && res.data) {
+            urgeIdMap.current[item.qid] = res.data.id;
+            setLogs(p => p.map(l => l.id === item.qid ? rowToLog(res.data) : l));
+          }
+        }
+        if (res.error) {
+          slNote && slNote("urge sync failed: " + res.error.message);
+          try { localStorage.setItem("sl_urge_err", JSON.stringify({ at: Date.now(), msg: res.error.message, code: res.error.code || null })); } catch (e) {}
+          break; // keep it (and everything after it, in order) for the next try
+        }
+        urgeQSet(urgeQ().filter(x => x.k !== item.k));
+      }
+    })().finally(() => { urgeFlushing.current = null; });
+    urgeFlushing.current = run;
+    return run;
+  };
+  // Show queued (not yet uploaded) logs, and keep retrying until they upload
+  useEffect(() => {
+    const pending = urgeQ().filter(x => x.kind !== "update");
+    if (pending.length) setLogs(p => [...p.filter(l => !pending.some(x => x.qid === l.id)), ...pending.map(x => ({ ...x.log, id: x.qid }))]);
+    const kick = () => { if (!document.hidden) flushUrgeQueue(); };
+    window.addEventListener("online", kick);
+    document.addEventListener("visibilitychange", kick);
+    const iv = setInterval(kick, 30000);
+    const t = setTimeout(kick, 3000);
+    return () => {
+      window.removeEventListener("online", kick);
+      document.removeEventListener("visibilitychange", kick);
+      clearInterval(iv);
+      clearTimeout(t);
+    };
+  }, []);
   const handleLogSaved = async log => {
-    var {
-      data,
-      error
-    } = await sb.from("urge_logs").insert({
-      user_id: initMe.id,
-      outcome: log.outcome,
-      emotion: log.emotion,
-      location: log.location,
-      platform: log.platform,
-      trigger_type: log.triggerType,
-      what_happened: log.wh,
-      next_time: log.nx,
-      log_time: log.logTime
-    }).select().single();
-    if (error) {
-      alert("Urge log failed to save: " + error.message);
-      return null;
-    }
-    if (data) setLogs(p => [...p, rowToLog(data)]);
-    return data ? data.id : null;
+    const qid = "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+    const local = { ...log, id: qid, ts: log.ts || Date.now() };
+    // 1. Save on the phone first, so nothing can be lost
+    urgeQSet([...urgeQ(), { k: qid, kind: "insert", qid, row: urgeRow(log), log: local }]);
+    setLogs(p => [...p, local]);
+    // 2. Upload it (and anything else waiting)
+    await flushUrgeQueue();
+    if (urgeIdMap.current[qid]) return urgeIdMap.current[qid];
+    let err = null;
+    try { err = JSON.parse(localStorage.getItem("sl_urge_err") || "null"); } catch (e) {}
+    showToast("📱", "Urge saved on your phone", "It couldn't reach the server yet, so it'll upload automatically. " + urgeErrText(err));
+    return qid;
   };
 
-  // Add a reflection to an urge log that was already saved
+  // Add a reflection to an urge log that was already saved (or is still queued)
   const handleLogUpdate = async (id, log) => {
-    const {
-      data,
-      error
-    } = await sb.from("urge_logs").update({
-      what_happened: log.wh,
-      next_time: log.nx
-    }).eq("id", id).select().single();
-    if (error) {
-      alert("Reflection failed to save: " + error.message);
-      return;
+    const patch = { what_happened: log.wh, next_time: log.nx };
+    const realId = urgeIdMap.current[id] || id;
+    setLogs(p => p.map(l => l.id === id || l.id === realId ? { ...l, wh: log.wh, nx: log.nx } : l));
+    const q = urgeQ();
+    const queued = q.find(x => x.kind !== "update" && x.qid === realId);
+    if (queued) {
+      // Still waiting to upload — just add the reflection to the queued copy
+      Object.assign(queued.row, patch);
+      Object.assign(queued.log, { wh: log.wh, nx: log.nx });
+      urgeQSet(q);
+    } else {
+      urgeQSet([...q, { k: "u_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7), kind: "update", id: realId, patch }]);
     }
-    if (data) setLogs(p => p.map(l => l.id === id ? rowToLog(data) : l));
+    await flushUrgeQueue();
   };
 
   // Save level check to Supabase
