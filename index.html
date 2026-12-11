@@ -9975,7 +9975,8 @@ function RedButton({
   onLogSaved,
   onLogUpdate,
   startState,
-  onStartConsumed
+  onStartConsumed,
+  onDone
 }) {
   const [state, setState] = useState(startState || "idle");
   // Id (or pending save) of the urge log saved automatically when an urge is overcome
@@ -10054,7 +10055,7 @@ function RedButton({
     setNx("");
   };
   // Save the urge log as soon as an urge is overcome, so it isn't lost if the
-  // member taps "Done for now" instead of writing a reflection.
+  // member leaves the celebration screen without writing a reflection.
   useEffect(() => {
     if (state === "celebrate" && !savedLogRef.current) {
       const pending = Promise.resolve(saveLog("overcome")).then(id => {
@@ -10075,6 +10076,8 @@ function RedButton({
     setLocation("");
     setTrigType("");
     setPlatform("");
+    // Every finished urge flow goes back to the home screen (Road to 100)
+    if (onDone) onDone();
     // NOTE: commitment intentionally not cleared here — it persists until answered
   };
   const autoTime = () => new Date().toLocaleTimeString([], {
@@ -11069,16 +11072,7 @@ function RedButton({
       width: "100%"
     }
   }, /*#__PURE__*/React.createElement(PBtn, {
-    l: "📓 Reflect on what happened",
-    o: () => setState("journal")
-  }), /*#__PURE__*/React.createElement(SBtn, {
-    l: "✉️ Message your partner",
-    o: () => {
-      goToMessages();
-      reset();
-    }
-  }), /*#__PURE__*/React.createElement(GBtn, {
-    l: "Done for now",
+    l: "🏠 Back to Home",
     o: reset
   })));
 
@@ -13186,7 +13180,12 @@ function MainApp({
     onLogSaved: handleLogSaved,
     onLogUpdate: handleLogUpdate,
     startState: urgeStart,
-    onStartConsumed: () => setUrgeStart("idle")
+    onStartConsumed: () => setUrgeStart("idle"),
+    onDone: () => {
+      setUrgeStart("idle");
+      setUrgeMode("track");
+      setTab("home");
+    }
   }))), /*#__PURE__*/React.createElement("div", {
     className: "frosted-light",
     style: {
