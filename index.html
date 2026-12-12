@@ -12609,7 +12609,7 @@ function MainApp({
   // The app first opens with the profile saved on this device, then the fresh one
   // arrives from the database: keep the overcome count in step with it.
   useEffect(() => {
-    if (typeof initMe.urges === "number") setUrges(initMe.urges);
+    if (typeof initMe.urges === "number") setUrges(initMe.urges + pendingOvercomes());
   }, [initMe.urges]);
   const [groupMsgs, setGroupMsgs] = useState([]);
   const [channels, setChannels] = useState([]);
@@ -12793,24 +12793,11 @@ function MainApp({
     setTab("messages");
   };
   const handleOvercome = async () => {
-    // Count up from the number saved in the database, so a stale count on this
-    // device can never overwrite a higher one.
-    let saved = urges;
-    try {
-      const {
-        data: cur
-      } = await sb.from("profiles").select("urges_count").eq("id", initMe.id).single();
-      if (cur && typeof cur.urges_count === "number") saved = Math.max(saved, cur.urges_count);
-    } catch (e) {}
-    const n = saved + 1;
+    // Show the new count right away. The saved count goes up on the server
+    // together with the urge log (see log_urge / flushUrgeQueue), so the two
+    // can never get out of step.
+    const n = urges + 1;
     setUrges(n);
-    // Persist urge count
-    const {
-      error: countErr
-    } = await sb.from("profiles").update({
-      urges_count: n
-    }).eq("id", initMe.id);
-    if (countErr) alert("Your overcome count didn't save: " + countErr.message);
     if (MILESTONES.includes(n)) {
       const msgs = {
         1: "took their first step 🌱",
@@ -12866,8 +12853,8 @@ function MainApp({
   const urgeErrText = e => {
     const m = e && (e.msg || e.message) || "unknown error";
     if (/fetch|network|timeout|load failed/i.test(m)) return "No connection to the server right now.";
-    if (e && e.code === "42501" || /row-level security|permission denied/i.test(m)) return "Supabase blocked it (row-level security on urge_logs). It's saved on your phone and will upload once that's fixed.";
-    if (/JWT|token|not authenticated|session/i.test(m)) return "Your login expired. It's saved on your phone and will upload after you sign in again.";
+    if (e && e.code === "42501" || /row-level security|permission denied/i.test(m)) return "Supabase's security rules blocked it. It's saved on your phone and will upload once that's fixed.";
+    if (/JWT|token|not authenticated|not signed in|session/i.test(m)) return "Your login expired. It's saved on your phone and will upload after you sign in again.";
     return m;
   };
   // Run a Supabase call, but give up after 15s so a hung connection can't freeze saving
@@ -12883,6 +12870,32 @@ function MainApp({
     next_time: log.nx,
     log_time: log.logTime
   });
+  // Overcome urges still waiting on this phone (not yet added to the saved count)
+  const pendingOvercomes = () => urgeQ().filter(x => x.kind === "insert" && x.row.outcome === "overcome" && !x.counted).length;
+  const isMissingFn = e => e && (e.code === "PGRST202" || /could not find the function/i.test(e.message || ""));
+  const markItem = (k, extra) => urgeQSet(urgeQ().map(x => x.k === k ? { ...x, ...extra } : x));
+  // Fallback for before the log_urge database function is installed
+  const legacyInsert = async item => {
+    let logRow = null;
+    if (!item.inserted) {
+      const res = await withTimeout(sb.from("urge_logs").insert(item.row).select().single());
+      if (res.error) return { error: res.error };
+      logRow = res.data;
+      markItem(item.k, { inserted: res.data.id });
+    }
+    let count = null;
+    if (item.row.outcome === "overcome") {
+      const cur = await withTimeout(sb.from("profiles").select("urges_count").eq("id", initMe.id).single());
+      if (cur.error) return { error: cur.error, logRow };
+      const n = (cur.data && cur.data.urges_count || 0) + 1;
+      const upd = await withTimeout(sb.from("profiles").update({ urges_count: n }).eq("id", initMe.id).select("urges_count"));
+      if (upd.error) return { error: upd.error, logRow };
+      // Supabase returns no error when a security rule silently blocks an update — catch that
+      if (!upd.data || !upd.data.length) return { error: { code: "42501", message: "permission denied: profiles update was silently blocked by row-level security" }, logRow };
+      count = upd.data[0].urges_count;
+    }
+    return { logRow, count, id: item.inserted || logRow && logRow.id };
+  };
   const flushUrgeQueue = () => {
     if (urgeFlushing.current) return urgeFlushing.current;
     const run = (async () => {
@@ -12890,25 +12903,35 @@ function MainApp({
       if (!q.length) return;
       try { await sb.auth.getSession(); } catch (e) {} // refreshes an expired login token
       for (const item of q) {
-        let res;
+        let err = null, logRow = null, count = null;
         if (item.kind === "update") {
           const realId = urgeIdMap.current[item.id] || item.id;
-          if (String(realId).startsWith("q_")) continue; // its insert hasn't synced yet
-          res = await withTimeout(sb.from("urge_logs").update(item.patch).eq("id", realId).select().single());
-          if (!res.error && res.data) setLogs(p => p.map(l => l.id === realId || l.id === item.id ? rowToLog(res.data) : l));
+          const res = await withTimeout(sb.rpc("update_urge_reflection", { p_key: String(realId), p_wh: item.patch.what_happened || null, p_nx: item.patch.next_time || null }));
+          if (isMissingFn(res.error)) {
+            if (String(realId).startsWith("q_")) continue; // its insert hasn't synced yet
+            const r2 = await withTimeout(sb.from("urge_logs").update(item.patch).eq("id", realId).select());
+            if (r2.error) err = r2.error; else if (!r2.data || !r2.data.length) err = { code: "42501", message: "permission denied: reflection update was silently blocked by row-level security" }; else logRow = r2.data[0];
+          } else if (res.error) err = res.error; else logRow = res.data;
+          if (logRow) setLogs(p => p.map(l => l.id === realId || l.id === item.id ? rowToLog(logRow) : l));
         } else {
-          res = await withTimeout(sb.from("urge_logs").insert(item.row).select().single());
-          if (!res.error && res.data) {
-            urgeIdMap.current[item.qid] = res.data.id;
-            setLogs(p => p.map(l => l.id === item.qid ? rowToLog(res.data) : l));
-          }
+          const { user_id, ...row } = item.row;
+          const res = await withTimeout(sb.rpc("log_urge", { p: { ...row, client_id: item.qid } }));
+          if (isMissingFn(res.error)) {
+            const r2 = await legacyInsert(urgeQ().find(x => x.k === item.k) || item);
+            err = r2.error; logRow = r2.logRow; count = r2.count;
+            if (!err) urgeIdMap.current[item.qid] = r2.id;
+          } else if (res.error) err = res.error;
+          else { logRow = res.data && res.data.log; count = res.data && res.data.urges_count; if (logRow) urgeIdMap.current[item.qid] = logRow.id; }
+          if (logRow) setLogs(p => p.map(l => l.id === item.qid ? rowToLog(logRow) : l));
         }
-        if (res.error) {
-          slNote && slNote("urge sync failed: " + res.error.message);
-          try { localStorage.setItem("sl_urge_err", JSON.stringify({ at: Date.now(), msg: res.error.message, code: res.error.code || null })); } catch (e) {}
+        if (err) {
+          slNote && slNote("urge sync failed: " + err.message);
+          try { localStorage.setItem("sl_urge_err", JSON.stringify({ at: Date.now(), msg: err.message, code: err.code || null })); } catch (e) {}
           break; // keep it (and everything after it, in order) for the next try
         }
         urgeQSet(urgeQ().filter(x => x.k !== item.k));
+        // Show the server's count plus anything still waiting on this phone
+        if (typeof count === "number") setUrges(count + pendingOvercomes());
       }
     })().finally(() => { urgeFlushing.current = null; });
     urgeFlushing.current = run;
