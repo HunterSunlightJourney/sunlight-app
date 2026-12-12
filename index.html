@@ -3104,6 +3104,7 @@ function Dashboard({
   urges,
   groupMsgs,
   onTabChange,
+  onLogUrge,
   onProfile,
   callLink,
   startHereVideo,
@@ -7312,7 +7313,7 @@ function Dashboard({
     }
   }, card.badge))))),/*#__PURE__*/React.createElement(RoadTo100, {
     count: urges,
-    onLog: () => onTabChange("urge")
+    onLog: () => onLogUrge ? onLogUrge() : onTabChange("urge")
   })));
 }
 
@@ -13152,6 +13153,12 @@ function MainApp({
     urges: urges,
     groupMsgs: groupMsgs,
     onTabChange: setTab,
+    onLogUrge: () => {
+      // Skip the Tracking page and open the urge log straight away
+      setUrgeStart("reflect");
+      setUrgeMode("flow");
+      setTab("urge");
+    },
     onProfile: setProfile,
     callLink: callLink,
     startHereVideo: startHereVideo,
