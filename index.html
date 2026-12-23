@@ -566,7 +566,7 @@ const SEED_LOGS = [{
 const MILESTONES = [1, 5, 10, 25, 50, 100];
 const DEMO_SECS = 30;
 const TRIGGERS = ["Boredom", "Stress", "Loneliness", "Anxiety", "Late night", "Alcohol", "Social media", "Other"];
-const EMOTIONS = ["😰 Anxious", "😔 Sad", "😤 Frustrated", "😴 Tired", "🥱 Bored", "😊 Okay", "😵 Overwhelmed"];
+const EMOTIONS = ["😰 Anxious", "😣 Stressed", "😵 Overwhelmed", "😔 Sad", "😞 Lonely", "💔 Rejected", "😳 Ashamed", "😕 Insecure", "😤 Frustrated", "😠 Angry", "😬 Restless", "🥱 Bored", "😴 Tired", "😶 Numb", "🔥 Aroused", "😊 Okay"];
 const LOCATIONS = ["🏠 Home", "🛏 Bedroom", "🚿 Bathroom", "💼 Work / Home Office", "🚗 In the car", "🌍 Out in public", "🔲 Other"];
 const PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitter / X", "Facebook", "Reddit", "TV", "Internet browsing"];
 const COLORS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#111827"];
@@ -10331,6 +10331,13 @@ function RedButton({
   const [wh, setWh] = useState("");
   const [nx, setNx] = useState("");
   const [selEmo, setEmo] = useState("");
+  // Members can pick several feelings; they're saved together as "😰 Anxious, 😞 Lonely"
+  const emoList = selEmo ? selEmo.split(", ") : [];
+  const hasEmo = e => emoList.includes(e);
+  const toggleEmo = e => setEmo(cur => {
+    const l = cur ? cur.split(", ") : [];
+    return (l.includes(e) ? l.filter(x => x !== e) : [...l, e]).join(", ");
+  });
   // reflect form
   const [logTime, setLogTime] = useState("");
   const [location, setLocation] = useState("");
@@ -10715,7 +10722,13 @@ function RedButton({
         marginBottom: 12,
         letterSpacing: "0.08em"
       }
-    }, "WHAT ARE YOU FEELING?"), /*#__PURE__*/React.createElement("div", {
+    }, "WHAT ARE YOU FEELING? ", /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 600,
+        letterSpacing: "0.02em",
+        color: "#5a5248"
+      }
+    }, "\u00B7 PICK ALL THAT APPLY")), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         flexWrap: "wrap",
@@ -10724,8 +10737,8 @@ function RedButton({
     }, EMOTIONS.map(e => /*#__PURE__*/React.createElement(Chip, {
       key: e,
       label: e,
-      sel: selEmo === e,
-      onSel: () => setEmo(selEmo === e ? "" : e)
+      sel: hasEmo(e),
+      onSel: () => toggleEmo(e)
     })))), /*#__PURE__*/React.createElement("div", {
       className: "card",
       style: {
@@ -11700,7 +11713,12 @@ function RedButton({
         marginBottom: 10,
         letterSpacing: "0.04em"
       }
-    }, "HOW WERE YOU FEELING?"), /*#__PURE__*/React.createElement("div", {
+    }, "HOW WERE YOU FEELING? ", /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 600,
+        color: "#5a5248"
+      }
+    }, "\u00B7 PICK ALL THAT APPLY")), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         flexWrap: "wrap",
@@ -11708,16 +11726,16 @@ function RedButton({
       }
     }, EMOTIONS.map(e => /*#__PURE__*/React.createElement("button", {
       key: e,
-      onClick: () => setEmo(e),
+      onClick: () => toggleEmo(e),
       style: {
         padding: "7px 14px",
         borderRadius: 22,
         fontSize: 13,
         fontWeight: 600,
         border: "1.5px solid",
-        background: selEmo === e ? "#c8541a" : "rgba(255,210,140,0.05)",
-        color: selEmo === e ? "#fff" : "#8a8078",
-        borderColor: selEmo === e ? "#c8541a" : "rgba(255,210,140,0.1)"
+        background: hasEmo(e) ? "#c8541a" : "rgba(255,210,140,0.05)",
+        color: hasEmo(e) ? "#fff" : "#8a8078",
+        borderColor: hasEmo(e) ? "#c8541a" : "rgba(255,210,140,0.1)"
       }
     }, e)))), /*#__PURE__*/React.createElement("div", {
       style: {
