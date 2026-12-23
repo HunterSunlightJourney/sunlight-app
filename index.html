@@ -649,7 +649,8 @@ const LEVELS = [{
     type: "check",
     label: "Complete your onboarding",
     detail: "Answer these questions as honestly and thorough as possible. Should take 5-10 minutes.",
-    taskLink: "https://sunlightjourney.com/on-boarding-sunlight"
+    taskLink: "https://sunlightjourney.com/on-boarding-sunlight",
+    taskLinkLabel: "Complete Onboarding →"
   }, {
     id: "charger",
     type: "check",
@@ -4319,7 +4320,7 @@ function Dashboard({
         textDecoration: "none",
         border: "1.5px solid rgba(255,210,140,0.1)"
       }
-    }, "Enter Chat →"), /*#__PURE__*/React.createElement("button", {
+    }, item.taskLinkLabel || "Enter Chat →"), /*#__PURE__*/React.createElement("button", {
       onClick: () => {
         if (!done) toggleCheck(item.id);
         setSubPage({
