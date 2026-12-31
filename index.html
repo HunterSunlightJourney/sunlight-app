@@ -626,6 +626,18 @@ const FOUNDATION_WEEKS = [{
   }]
 }];
 const FOUNDATION_LESSONS = FOUNDATION_WEEKS.flatMap(w => w.lessons);
+// Sexual Mastery: open to every member. Add lessons here to grow the course.
+const SM_LESSONS = [{
+  id: "sm-1",
+  title: "What Sexual Mastery Really Means",
+  loomId: "ce15d34f06564369b7a55461caefbe26",
+  questions: ["What stood out to you most in this video, and why did it hit you?", "Be honest: how would you describe your relationship with your sexual energy right now?", "What has porn been giving you — relief, escape, comfort, excitement, a way to numb out? What could give you that in a healthy way instead?", "What would mastering your sexual energy (not suppressing it) look like in your life a year from now?", "What is one thing you will do this week to put this video into practice?"]
+}];
+// Lesson-based courses that share the lesson page (video + reflection questions + mark complete)
+const COURSES = {
+  "foundation": { label: "FOUNDATION", lessons: FOUNDATION_LESSONS, color: "#6496dc", soft: "rgba(100,150,220,0.15)" },
+  "sexual-mastery": { label: "SEXUAL MASTERY", lessons: SM_LESSONS, color: "#c8913c", soft: "rgba(200,145,60,0.15)" }
+};
 const OU_VIDEOS = [{
   id: "ou-video-1",
   title: "What is an Urge",
@@ -5063,7 +5075,9 @@ function Dashboard({
   // ── Generic training card sub-pages ──
   // ── Foundation: lesson detail ──
   if (subPage?.type === "lesson") {
-    const lesson = FOUNDATION_LESSONS.find(l => l.id === subPage.id);
+    const courseId = subPage.course || "foundation";
+    const course = COURSES[courseId] || COURSES.foundation;
+    const lesson = course.lessons.find(l => l.id === subPage.id);
     if (!lesson) return null;
     const done = !!effectiveChecks[lesson.id];
     const saveAndComplete = async () => {
@@ -5075,9 +5089,16 @@ function Dashboard({
         answer: answer || ""
       }));
       if (rows.length) {
-        await sb.from("lesson_answers").upsert(rows, {
+        const {
+          error
+        } = await sb.from("lesson_answers").upsert(rows, {
           onConflict: "user_id,lesson_id,question_idx"
         });
+        // Don't leave the page if the answers didn't save
+        if (error) {
+          alert("Your answers didn't save" + (error ? ": " + error.message : "") + ". Check your connection and tap the button again — your writing is still here.");
+          return;
+        }
       }
       // Update local answers cache
       setLessonAnswers(p => ({
@@ -5094,7 +5115,7 @@ function Dashboard({
       }
       setSubPage({
         type: "card",
-        id: "foundation"
+        id: courseId
       });
     };
     return /*#__PURE__*/React.createElement("div", {
@@ -5113,7 +5134,7 @@ function Dashboard({
     }, /*#__PURE__*/React.createElement("button", {
       onClick: () => setSubPage({
         type: "card",
-        id: "foundation"
+        id: courseId
       }),
       style: {
         width: 36,
@@ -5135,7 +5156,7 @@ function Dashboard({
         color: "#7a7068",
         letterSpacing: "0.08em"
       }
-    }, "FOUNDATION")), /*#__PURE__*/React.createElement("div", {
+    }, course.label)), /*#__PURE__*/React.createElement("div", {
       style: {
         padding: "16px 18px 56px",
         display: "flex",
@@ -5192,7 +5213,7 @@ function Dashboard({
       style: {
         fontSize: 11,
         fontWeight: 800,
-        color: "#6496dc",
+        color: course.color,
         letterSpacing: "0.08em"
       }
     }, "REFLECTION QUESTIONS"), lesson.questions.map((q, qi) => /*#__PURE__*/React.createElement("div", {
@@ -5238,8 +5259,8 @@ function Dashboard({
         fontWeight: 800,
         border: "none",
         letterSpacing: "-0.01em",
-        background: done ? "rgba(100,150,220,0.15)" : "#6496dc",
-        color: done ? "#6496dc" : "#fff"
+        background: done ? course.soft : course.color,
+        color: done ? course.color : "#fff"
       }
     }, done ? "✓ Lesson complete — save changes" : "Save & Mark Complete")));
   }
@@ -7218,6 +7239,7 @@ function Dashboard({
         title: "Sexual Mastery",
         tagline: "Understanding your drive and directing it toward what actually matters.",
         accent: "#c8913c",
+        course: "sexual-mastery",
         items: [{
           icon: "⚡",
           h: "Energy is neutral",
@@ -7293,6 +7315,8 @@ function Dashboard({
     };
     const meta = CARD_META[subPage.id];
     if (!meta) return null;
+    const metaLessons = meta.course ? COURSES[meta.course].lessons : null;
+    const metaDone = metaLessons ? metaLessons.filter(l => effectiveChecks[l.id]).length : 0;
     return /*#__PURE__*/React.createElement("div", {
       style: {
         height: "100%",
@@ -7375,16 +7399,88 @@ function Dashboard({
         height: "100%",
         borderRadius: 999,
         background: meta.accent,
-        width: "0%"
+        transition: "width 0.6s ease",
+        width: metaLessons && metaLessons.length ? Math.round(metaDone / metaLessons.length * 100) + "%" : "0%"
       }
     })), /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 11,
-        color: "#4a4038",
+        color: metaLessons ? "#7a7068" : "#4a4038",
         marginTop: 5,
         fontWeight: 600
       }
-    }, "Content coming soon — check back after next group call")), meta.items.map((item, i) => /*#__PURE__*/React.createElement("div", {
+    }, metaLessons ? metaDone + "/" + metaLessons.length + " lessons complete \u00B7 more lessons coming" : "Content coming soon — check back after next group call")), metaLessons && metaLessons.map((lesson, li) => {
+      const done = !!effectiveChecks[lesson.id];
+      return /*#__PURE__*/React.createElement("button", {
+        key: lesson.id,
+        onClick: () => {
+          setLessonDraft(lessonAnswers[lesson.id] || []);
+          setSubPage({
+            type: "lesson",
+            id: lesson.id,
+            course: meta.course
+          });
+        },
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: 14,
+          background: "#1e1b17",
+          borderRadius: 16,
+          padding: "14px 16px",
+          border: `1.5px solid ${done ? "rgba(200,145,60,0.35)" : "rgba(255,210,140,0.07)"}`,
+          textAlign: "left",
+          width: "100%",
+          cursor: "pointer"
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: 36,
+          height: 36,
+          borderRadius: "50%",
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: done ? "rgba(200,145,60,0.15)" : "rgba(255,210,140,0.05)",
+          border: `2px solid ${done ? meta.accent : "rgba(255,210,140,0.15)"}`,
+          color: done ? meta.accent : "#4a4038",
+          fontSize: done ? 16 : 14,
+          fontWeight: 800
+        }
+      }, done ? "✓" : li + 1), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          minWidth: 0
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 700,
+          fontSize: 14,
+          color: done ? meta.accent : "#ede4d0",
+          lineHeight: 1.35
+        }
+      }, lesson.title), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 11,
+          color: "#7a7068",
+          marginTop: 2
+        }
+      }, done ? "Completed" : "Tap to watch & reflect")), /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: "#4a4038",
+          fontSize: 16
+        }
+      }, "→"));
+    }), metaLessons && meta.items.length > 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        fontWeight: 800,
+        color: "#7a7068",
+        letterSpacing: "0.08em",
+        marginTop: 6
+      }
+    }, "CORE IDEAS"), meta.items.map((item, i) => /*#__PURE__*/React.createElement("div", {
       key: i,
       className: "card",
       style: {
@@ -7557,7 +7653,20 @@ function Dashboard({
       id: "first-30-days"
     })
   }, {
-    title: ["MASTERY"],
+    title: ["SEXUAL", "MASTERY"],
+    badge: "🔥 Mastery",
+    bg: "linear-gradient(145deg,#24170a 0%,#170e06 60%,#0d0804 100%)",
+    border: "rgba(200,145,60,0.3)",
+    glow: "rgba(200,145,60,0.22)",
+    badgeBg: "rgba(170,110,40,0.95)",
+    done: SM_LESSONS.filter(l => effectiveChecks[l.id]).length,
+    total: SM_LESSONS.length,
+    action: () => setSubPage({
+      type: "card",
+      id: "sexual-mastery"
+    })
+  }, {
+    title: ["INNER", "CIRCLE"],
     badge: "🔒 Locked",
     locked: true,
     bg: "linear-gradient(145deg,#111111 0%,#0a0a0a 60%,#080808 100%)",
@@ -7566,7 +7675,7 @@ function Dashboard({
     badgeBg: "rgba(80,80,80,0.7)",
     done: 0,
     total: 0,
-    action: () => alert("Talk to Hunter about the 12 month Mastery extension program")
+    action: () => alert("Inner Circle is Sunlight's 12-month program: deeper coaching with Hunter, leadership training, and helping lead the next group of men. Talk to Hunter to see if you're ready.")
   }].map((card, i) => /*#__PURE__*/React.createElement("button", {
     key: i,
     onClick: card.action,
